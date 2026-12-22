@@ -8,16 +8,13 @@ import pandas as pd
 import yfinance as yf
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error
-from sklearn.model_selection import TimeSeriesSplit
+from freshness import validate_close
 
 def run(ticker):
     raw = yf.download(ticker, period="5y", auto_adjust=True, progress=False)
     if raw.empty:
         raise ValueError("No market data returned")
-    close = raw["Close"].squeeze().dropna()
-    # Conservative: never consume the current exchange-date bar.
-    today = datetime.now(ZoneInfo("America/New_York")).date()
-    close = close[close.index.date < today]
+    close = validate_close(raw["Close"].squeeze(axis=1) if isinstance(raw["Close"], pd.DataFrame) else raw["Close"], datetime.now(ZoneInfo("America/New_York")))
     ret = close.pct_change()
     x = pd.DataFrame({"return_1": ret, "return_5": close.pct_change(5),
         "return_20": close.pct_change(20), "volatility": ret.rolling(20).std(),
